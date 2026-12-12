@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff4da">
+  <meta name="description" content="Cinco letras, seis tentativas. Aprenda português com pistas em espanhol e descubra uma nova palavra a cada rodada.">
+  <title>Brisa · Jogo de palavras</title>
+  <meta property="og:title" content="Brisa · Jogo de palavras">
+  <meta property="og:description" content="Descubra a palavra em português com dicas em espanhol. Cinco letras, seis tentativas.">
+  <meta property="og:image" content="https://ja-818.github.io/palavras/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="brisa-192.png">
+  <link rel="icon" href="sun.svg">
+  <link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+  <symbol id="flower" viewBox="0 0 32 32" fill="currentColor" stroke="none">
+    <path id="petal" d="M16 16C4 -4 28 -4 16 16Z"/>
+    <use href="#petal" transform="rotate(51 16 16)"/><use href="#petal" transform="rotate(103 16 16)"/>
+    <use href="#petal" transform="rotate(154 16 16)"/><use href="#petal" transform="rotate(206 16 16)"/>
+    <use href="#petal" transform="rotate(257 16 16)"/><use href="#petal" transform="rotate(309 16 16)"/>
+    <circle cx="16" cy="16" r="5"/>
+  </symbol>
+  <symbol id="fire" viewBox="0 0 24 24" stroke="none"><path fill="#f26933" d="M12 23c-6 0-10-5-9-10q.5-3 4-6q0 3 2 4q4-3 2-10q7 3 7 10l2-3q6 15-8 15"/><path fill="#ffca53" d="M12 22q-5-1-3-7l2 2q2-2 2-5q6 8-1 10"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1q5-3 10-1V5q-5-2-10 1v15"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3v.1"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zm1 4h4M9 9q0-2 2-3"/></symbol>
+  <symbol id="del" viewBox="0 0 24 24"><path d="M9 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9l-7-8zM11 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+</svg>
+<main>
+  <header>
+    <h1>Brisa<svg aria-hidden="true"><use href="#flower"/></svg></h1>
+    <button id="streak" aria-label="Sequência de dias"><svg><use href="#fire"/></svg><span>0</span></button>
+    <button id="notebook" aria-label="Meu caderno"><svg><use href="#book"/></svg></button>
+    <button id="how" aria-label="Como jogar"><svg><use href="#help"/></svg></button>
+  </header>
+  <div id="status">
+    <button id="level" aria-haspopup="dialog"></button>
+    <div id="tries"></div>
+  </div>
+  <section id="play" aria-label="Adivinhe a palavra">
+    <div id="clue"></div>
+    <div id="history" aria-live="polite"></div>
+    <div id="input"></div>
+    <div id="tools">
+      <button id="reveal"><svg><use href="#bulb"/></svg><span></span></button>
+    </div>
+  </section>
+  <div id="legend">
+    <span><i class="correct"></i> Lugar certo</span>
+    <span><i class="moved"></i> Outro lugar</span>
+    <span><i class="absent"></i> Não tem</span>
+  </div>
+  <div id="keys" aria-label="Teclado"></div>
+  <button class="primary" id="enter">Confirmar <svg><use href="#arrow"/></svg></button>
+</main>
+<dialog aria-labelledby="title">
+  <button id="close" aria-label="Fechar"><svg><use href="#cross"/></svg></button>
+  <div id="content"></div>
+</dialog>
+<div id="notice" role="status"></div>
+</body>
+</html>
