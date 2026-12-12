@@ -20,7 +20,8 @@ async function activate() {
   await self.clients.claim()
   if (legacy.some(Boolean)) {
     const windows = await self.clients.matchAll({type:'window'})
-    await Promise.allSettled(windows.filter(tab => tab.url.startsWith(self.registration.scope))
+    // Waiting for these navigations here would block their fetches on activation.
+    void Promise.allSettled(windows.filter(tab => tab.url.startsWith(self.registration.scope))
       .map(tab => tab.navigate(tab.url)))
   }
 }
