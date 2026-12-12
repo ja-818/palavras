@@ -1,7 +1,7 @@
 {
-  "name": "Brisa · Jogo de palavras",
+  "name": "Brisa · Palavras cruzadas",
   "short_name": "Brisa",
-  "lang": "pt",
+  "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -21,15 +21,17 @@ export function normalize(text) {
 
 export function read() {
   try {
-    const saved = JSON.parse(localStorage.getItem('brisa-v1'))
+    const saved = JSON.parse(localStorage.getItem('brisa-v2'))
     if (saved && Array.isArray(saved.words)) return saved
+    const old = JSON.parse(localStorage.getItem('brisa-v1'))
+    if (Array.isArray(old?.words)) return { days: old.days, lastDay: old.lastDay, words: old.words, rounds: {}, level: 0 }
   } catch {}
   return { days: 0, words: [], rounds: {}, level: 0 }
 }
 
 export function save(progress) {
   try {
-    localStorage.setItem('brisa-v1', JSON.stringify(progress))
+    localStorage.setItem('brisa-v2', JSON.stringify(progress))
     return true
   } catch {
     return false

@@ -1,13 +1,12 @@
 import { read, save, streak, normalize } from './progress.mjs'
-import { levels, entries, grade, start, submit, reveal } from './game.mjs'
+import { entries } from './words.mjs'
+import { boards, columns, difficulties, start, select, mix, pass, place, solved, complete, count } from './game.mjs'
 
 const $ = selector => document.querySelector(selector)
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`
 const dialog = $('dialog')
 const progress = read()
-let round = progress.rounds[progress.level] || start(progress)
-let noticeTimer, warned = false
-
+let board, state, noticeTimer, warned = false
 function flash(text) {
   const notice = $('#notice')
   if (dialog.open) dialog.append(notice)
@@ -24,138 +23,16 @@ function persist() {
   }
 }
 
-function bars(index) {
-  return `<span class="bars" aria-hidden="true">${[0,1,2].map(i =>
-    `<i style="height:${6 + i*5}px;opacity:${i <= index ? 1 : .22}"></i>`).join('')}</span>`
-}
-
-function renderInput() {
-  $('#input').innerHTML = round.input.map((letter, i) => {
-    const locked = round.fixed.includes(i)
-    const style = locked ? 'locked' : round.cursor === i ? 'active' : ''
-    return `<button class="${style}" data-index="${i}" aria-label="Letra ${i+1} ${letter}" ${locked ? 'disabled' : ''}>${letter}</button>`
-  }).join('')
-  persist()
-}
-
-const label = { correct: 'lugar certo', moved: 'outro lugar', absent: 'ausente' }
-function render() {
-  const { level } = progress
-  const { word, guesses, done } = round
-  const { example, meaning } = entries.get(word)
-  const attempt = Math.min(6, guesses.length + (done ? 0 : 1))
-  $('main').dataset.count = guesses.length
-  $('#streak span').textContent = streak(progress)
-  $('#level').innerHTML = `${bars(level)} ${levels[level]} ${icon('down')}`
-  $('#tries').innerHTML = `Tentativa ${attempt} de 6 <div class="steps">${'<i></i>'.repeat(attempt)}${'<b></b>'.repeat(6-attempt)}</div>`
-  let title = 'Dica em espanhol', clue = meaning
-  if (level === 1 && !round.hint || level === 2 && round.hint) {
-    title = 'Complete a frase'
-    clue = example.replace(new RegExp(word, 'i'), '_____')
-  } else if (level === 2) {
-    title = 'Cinco letras'
-    clue = 'Qual é a palavra?'
-  }
-  $('#clue').innerHTML = `<div class="eyebrow"><i></i>${title}<i></i></div>
-    <div class="prompt ${clue.length > 16 ? 'sentence' : ''}" lang="${title === 'Dica em espanhol' ? 'es' : 'pt-BR'}">${clue[0].toUpperCase()+clue.slice(1)}</div>`
-
-  const best = {}
-  const priority = ['absent','moved','correct']
-  $('#history').innerHTML = guesses.map(guess => {
-    const marks = grade(guess, word)
-    const tiles = marks.map((mark, i) => {
-      const key = guess[i]
-      if (priority.indexOf(mark) > priority.indexOf(best[key])) best[key] = mark
-      return `<span class="${mark}" aria-label="${key}, ${label[mark]}">${key}</span>`
-    })
-    return `<div>${tiles.join('')}</div>`
-  }).join('')
-  for (const key of $('#keys').querySelectorAll('button')) key.className = best[key.dataset.key] || ''
-  const canReveal = round.fixed.length < 3-level && [...normalize(word)].some((key, i) =>
-    !round.fixed.includes(i) && !guesses.some(g => g[i] === key))
-  const firstHint = level && !round.hint
-  $('#reveal span').textContent = firstHint ? (level === 1 ? 'Ver em espanhol' : 'Ver frase') :
-    canReveal ? 'Revelar letra' : 'Sem mais dicas'
-  $('#reveal').disabled = !firstHint && !canReveal
-  renderInput()
-  if (done) result()
-}
-
-function type(key) {
-  if (dialog.open || round.done) return
-  const {input, fixed, cursor} = round
-  if (key === 'Enter') {
-    const error = submit(progress)
-    if (error) {
-      flash(error)
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-        $('#input').animate({transform:['translateX(0)','translateX(-5px)','translateX(5px)','translateX(0)']}, 200)
-    } else {
-      $('#notice').classList.remove('visible')
-      render()
-    }
-    return
-  }
-  if (key === 'Backspace') {
-    let i = cursor < 0 ? 4 : cursor
-    while (i >= 0 && (!input[i] || fixed.includes(i))) i--
-    if (i < 0) return
-    round.cursor = i
-    input[i] = ''
-  } else if (cursor >= 0) {
-    input[cursor] = key
-    round.cursor = input.indexOf('', cursor + 1)
-    if (round.cursor < 0) round.cursor = input.indexOf('')
-  }
-  renderInput()
-}
-
-$('#input').onclick = e => {
-  const cell = e.target.closest('[data-index]')
-  if (!cell || cell.disabled) return
-  round.cursor = Number(cell.dataset.index)
-  renderInput()
-}
-for (const letters of ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM']) {
-  const row = document.createElement('div')
-  for (const key of letters) {
-    row.innerHTML += `<button data-key="${key}">${key}</button>`
-  }
-  $('#keys').append(row)
-}
-$('#keys div:last-child').innerHTML += `<button data-key="Backspace" aria-label="Apagar">${icon('del')}</button>`
-$('#keys').onclick = event => {
-  const button = event.target.closest('button')
-  if (button) type(button.dataset.key)
-}
-$('#enter').onclick = () => type('Enter')
-document.addEventListener('keydown', event => {
-  if (dialog.open || event.metaKey || event.ctrlKey || event.altKey) return
-  let key = event.key
-  if (key === 'Enter' && event.target.matches('button:focus-visible') && !event.target.closest('#keys')) return
-  if (!['Backspace','Enter'].includes(key)) {
-    key = normalize(key)
-    if (!/^[A-Z]$/.test(key)) return
-    if (event.target instanceof HTMLButtonElement) event.target.blur()
-  }
-  event.preventDefault()
-  type(key)
-})
-$('#reveal').onclick = () => {
-  if (progress.level && !round.hint) round.hint = true
-  else reveal(round)
-  render()
-}
-
 function sheet(title, html, kind = '') {
   dialog.className = kind
   $('#content').innerHTML = `<h2 id="title">${title}</h2>${html}`
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
 }
-dialog.oncancel = e => { if (round.done) e.preventDefault() }
+const locked = () => dialog.classList.contains('result')
+dialog.oncancel = e => { if (locked()) e.preventDefault() }
 dialog.onclick = event => {
-  if (event.target === dialog && !round.done) {
+  if (event.target === dialog && !locked()) {
     const box = dialog.getBoundingClientRect()
     if (event.clientY < box.top || event.clientX < box.left || event.clientX > box.right || event.clientY > box.bottom) dialog.close()
   }
@@ -166,35 +43,161 @@ dialog.onclose = () => {
   document.body.append($('#notice'))
 }
 $('#close').onclick = () => dialog.close()
-$('#level').onclick = () => {
-  const descriptions = ['Espanhol · 3 letras','Frase · 2 letras','Sem pista inicial · 1 letra']
-  sheet('Escolha o nível', levels.map((name,i) => `
-    <button class="option ${progress.level === i ? 'selected' : ''}" data-level="${i}">
-      ${bars(i)}<span>${name}<small>${descriptions[i]} de ajuda</small></span>${progress.level===i?icon('check'):''}
-    </button>`).join('')+'<p>Cada nível guarda a sua partida.</p>')
-  for (const btn of dialog.querySelectorAll('[data-level]')) btn.onclick = () => {
-    progress.level = Number(btn.dataset.level)
-    round = progress.rounds[progress.level] || start(progress)
-    dialog.close()
+
+function load(level,replay=false) {
+  board = boards[level]
+  progress.level = level
+  if (replay || !progress.rounds[level]) progress.rounds[level] = start(board)
+  state = progress.rounds[level]
+  $('#game').style.setProperty('--rows',board.cells.length/columns)
+  render()
+}
+
+const picture = text => /\p{Extended_Pictographic}/u.test(text)
+function square(cell,i,active) {
+  if (cell.clue !== undefined) {
+    const word = board.words[cell.clue]
+    const down = word.step === columns
+    const done = solved(state,word)
+    const style = [down ? 'vertical' : 'horizontal', word.id===active?.id?'current':'',
+      done?'solved':'',picture(word.clue)?'picture':'text'].join(' ')
+    const label = done ? 'Rever '+word.word : word.clue+', '+(down?'vertical':'horizontal')+', '+word.path.length+' letras'
+    return `<button class="clue ${style}" data-word="${word.id}" aria-label="${label}">
+      <span>${word.clue}</span><i></i>${done?icon('check'):''}</button>`
+  }
+  if (!cell.letter) return `<div class="stamp">${icon('flower')}</div>`
+  const selected = active?.path.includes(i)
+  const classes = ['cell',selected?'selected':'',selected && i===state.focus?'focus':'',state.filled[i] || '']
+  for (const id of cell.ids) {
+    const {path,step} = board.words[id]
+    if (path.at(-1) === i && (step===columns || i%columns!==columns-1) && board.cells[i+step]?.letter)
+      classes.push(step===1?'endX':'endY')
+  }
+  const letter = state.filled[i] ? cell.letter : ''
+  return `<button class="${classes.join(' ')}" data-cell="${i}" aria-label="Linha ${Math.floor(i/columns)+1}, coluna ${i%columns+1}, ${letter || 'vazia'}">${letter}</button>`
+}
+
+function formatExample(entry, replacement) {
+  // Match whole words, including short answers such as "ar" or "os".
+  return entry.example.split(/([a-zà-ü]+)/i).map(part =>
+    part.toLowerCase() === entry.word ? replacement(part) : part).join('')
+}
+
+function render() {
+  const done = complete(board,state)
+  const active = done ? null : board.words[state.id]
+  $('#streak span').textContent = streak(progress)
+  $('#level').innerHTML = `Nível ${board.level+1} <span>${difficulties[board.difficulty]}</span>${icon('down')}`
+  $('#counter').innerHTML = `${count(board,state)} / ${board.words.length} <small>palavras</small>`
+  $('#points strong').textContent = state.score
+  $('#grid').innerHTML = board.cells.map((cell,i) => square(cell,i,active)).join('')
+  $('#game').classList.toggle('done',done)
+  if (!done) {
+    let prompt = active.meaning
+    if (board.difficulty===1) prompt = formatExample(active, () => '___')
+    if (board.difficulty===2) prompt = active.clue
+    const heading = ['Em espanhol', 'Complete a frase', 'Pista'][board.difficulty]
+    $('#cue').innerHTML = `<div class="direction ${active.step===columns?'down':''}">${icon('arrow')}</div>
+      <div><div class="eyebrow">${heading} · ${active.path.length} letras</div>
+      <div class="prompt ${prompt.length>16?'long':''}" lang="${board.difficulty?'pt-BR':'es'}">${prompt[0].toUpperCase()+prompt.slice(1)}</div></div>`
+    $('#rack').innerHTML = state.rack.map((key,i) => key ?
+      `<button data-slot="${i}" data-key="${key}">${key}</button>` : '<span></span>').join('')
+  } else {
+    $('#cue').innerHTML = `<button id="end">${icon('star')} Nível completo · Ver resultado ${icon('arrow')}</button>`
+    $('#end').onclick = summary
+  }
+  persist()
+  if (state.pending.length) result()
+}
+
+function tapWord(id) {
+  const word = board.words[id]
+  if (solved(state,word)) review(word)
+  else {
+    select(board,state,id)
     render()
   }
 }
+$('#grid').onclick = e => {
+  const btn = e.target.closest('button')
+  if (!btn) return
+  if (btn.dataset.word !== undefined) return tapWord(Number(btn.dataset.word))
+  const pos = Number(btn.dataset.cell)
+  const {ids} = board.cells[pos]
+  const available = ids.filter(id => !solved(state,board.words[id]))
+  if (!available.length) return review(board.words[ids[0]])
+  const toggle = state.focus===pos || state.filled[pos]
+  const id = toggle ? (available.find(id=>id!==state.id) ?? available[0])
+    : available.includes(state.id) ? state.id : available[0]
+  select(board,state,id,pos)
+  render()
+}
+
+const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
+function play(slot,hint=false) {
+  const pos = state.focus
+  if (!place(board,state,progress,slot,hint)) {
+    const tile = $('[data-slot="'+slot+'"]')
+    if (motion) tile?.animate({transform:['translateX(0)','translateX(-6px)','translateX(6px)','translateX(0)']},240)
+    flash('Quase! Tente outra letra.')
+    return
+  }
+  $('#notice').classList.remove('visible')
+  render()
+  if (motion) $('[data-cell="'+pos+'"]').animate({transform:['scale(.75)','scale(1.1)','scale(1)']},220)
+}
+$('#rack').onclick = e => {
+  const tile = e.target.closest('button')
+  if (tile) play(Number(tile.dataset.slot))
+}
+$('#shuffle').onclick = () => {
+  mix(state)
+  render()
+  if (motion) for (const btn of $('#rack').children)
+    btn.animate({transform:['translateY(-7px) rotate(-7deg)','none']},220)
+}
+$('#pass').onclick = () => {
+  if (count(board,state)===board.words.length-1) return flash('Última palavra! Use Dica para revelar uma letra.')
+  pass(board,state)
+  render()
+}
+$('#hint').onclick = () => play(null,true)
+document.addEventListener('keydown', event => {
+  if (dialog.open || complete(board,state) || event.metaKey || event.ctrlKey || event.altKey) return
+  const key = normalize(event.key)
+  if (!/^[A-Z]$/.test(key)) return
+  const slot = state.rack.indexOf(key)
+  if (slot!==-1) play(slot)
+  else flash('Escolha uma das letras abaixo.')
+})
+
+$('#level').onclick = () => {
+  const descriptions = ['Tradução em espanhol e letras iniciais','Frase para completar e algumas letras','Só as pistas do tabuleiro']
+  sheet('Níveis',difficulties.map((name,d) => `<h3>${name}</h3><small>${descriptions[d]}</small>
+    <div class="levels">${boards.filter(b=>b.difficulty===d).map(b=>{
+      const s = progress.rounds[b.level]
+      const status = s ? complete(b,s) ? 'finished' : 'started' : ''
+      return `<button class="${status} ${b===board?'here':''}" data-level="${b.level}" aria-label="Nível ${b.level+1}">${b.level+1}${status==='finished'?icon('check'):''}</button>`
+    }).join('')}</div>`).join('')+'<p>Cada nível guarda sua partida neste aparelho.</p>')
+  for (const btn of dialog.querySelectorAll('[data-level]')) btn.onclick = () => {
+    dialog.close()
+    load(Number(btn.dataset.level))
+    if (complete(board,state) && !state.pending.length) summary()
+  }
+}
 $('#how').onclick = () => {
-  sheet('Como jogar', `
-    <p>Descubra a palavra em português. São <strong>5 letras e 6 tentativas</strong>. Use o teclado e toque em Confirmar.</p>
-    <div class="example"><i class="correct">A</i> Letra no lugar certo</div>
-    <div class="example"><i class="moved">B</i> Letra em outro lugar</div>
-    <div class="example"><i class="absent">C</i> Letra que não aparece mais</div>
-    <p>Escreva sem acentos. Use C para Ç. Vale testar qualquer combinação, mesmo sem saber a palavra.</p>
-    <p>Toque em uma letra para trocá-la. Use ${icon('bulb')} se precisar de ajuda.</p>
+  sheet('Como jogar',`
+    <p>Toque em uma pista ou numa casa. Siga a seta e toque nas letras para preencher a palavra. Toque de novo no cruzamento para mudar de direção.</p>
+    <p>Use C para Ç e ignore os acentos. A grafia completa aparece quando você termina a palavra.</p>
+    <p>${icon('star')} Cada acerto vale 10 pontos. <strong>Dica</strong> revela a letra em destaque sem marcar pontos. <strong>Passar</strong> muda de palavra e mantém seus acertos. <strong>Misturar</strong> troca a ordem das letras.</p>
+    <p>Toque numa pista com ✓ para rever a palavra.</p>
     <details lang="es"><summary>Cómo jugar en español</summary>
-    <p>Adivina la palabra en portugués en seis intentos. El azul verdoso marca un acierto, el naranja indica otra posición y el gris descarta esa copia de la letra. Puedes probar cualquier combinación sin tildes y escribir C por Ç.</p>
-    <p>La bombilla te da pistas. El libro guarda las palabras que ya viste para repasarlas y escuchar su pronunciación.</p></details>
+    <p>Toca una pista y sigue la flecha. Elige una ficha para la casilla naranja. Toca dos veces un cruce para cambiar de dirección. Escribe sin tildes y usa C para Ç.</p>
+    <p>Cada letra correcta suma 10 puntos. Dica revela una letra sin puntos, Passar cambia de palabra y Misturar mezcla las fichas. El libro guarda las palabras para repasar.</p></details>
     <details><summary>Jogar sem internet</summary>
     <p>Abra o jogo uma vez com internet. No Safari, use Compartilhar → Adicionar à Tela de Início. No Chrome, use o menu → Adicionar à tela inicial.</p>
     <p>A voz em português do Brasil depende do aparelho e pode precisar de internet.</p></details>`)
 }
-
 function speak(text) {
   const synth = window.speechSynthesis
   const fail = () => flash('Voz indisponível. Ative uma voz pt-BR no aparelho.')
@@ -219,7 +222,7 @@ function card({ word, meaning, example }) {
     <div class="translation" lang="es">${meaning}</div>
     <div class="sentenceBox">
       <div class="eyebrow">Em uma frase</div>
-      <div>${example.replace(new RegExp(word, 'i'), '<strong>$&</strong>')}</div>
+      <div>${formatExample({word,example}, text => '<strong>'+text+'</strong>')}</div>
       <button class="listen">${icon('sound')} Ouvir frase</button>
     </div></article>`
 }
@@ -227,15 +230,45 @@ function wireAudio(entry) {
   $('.audio').onclick = () => speak(entry.word)
   $('.listen').onclick = () => speak(entry.example)
 }
+function review(entry) {
+  sheet('Revisão',card(entry))
+  wireAudio(entry)
+}
 function result() {
-  const won = round.guesses.at(-1) === normalize(round.word)
-  const entry = entries.get(round.word)
-  sheet(won ? icon('flower') + 'Acertou!' + icon('flower') : 'A palavra era…', `
-    <small>${won ? 'Em '+round.guesses.length+(round.guesses.length===1?' tentativa':' tentativas') : 'Vamos aprender juntos?'}</small>
+  const entry = board.words[state.pending[0]]
+  const more = state.pending.length>1
+  const last = complete(board,state)
+  sheet('Muito bem!',`
     ${card(entry)}
-    <div class="saved">${icon('book')} No seu caderno · ${progress.words.length} de ${entries.size}</div>
-    <button class="primary" id="next">Próxima palavra ${icon('arrow')}</button>`, 'result')
-  if (won) {
+    <div class="saved">${icon('book')} No seu caderno · ${progress.words.length} ${progress.words.length===1?'palavra':'palavras'}</div>
+    <button class="primary" id="next">${more?'Ver palavra cruzada':last?'Ver resultado':'Continuar'} ${icon('arrow')}</button>`,'result')
+  wireAudio(entry)
+  $('#next').onclick = () => {
+    window.speechSynthesis?.cancel()
+    state.pending.shift()
+    persist()
+    if (more) result()
+    else if (last) summary()
+    else dialog.close()
+  }
+}
+
+function summary() {
+  const next = boards.find((b,i)=>i>board.level && !finished(b)) || boards.find(b=>!finished(b))
+  const score = state.score
+  const total = board.cells.filter(cell=>cell.letter).length
+  sheet('Nível completo!',`
+    <div class="total">${icon('star')} ${score} pontos</div>
+    <p>${board.words.length} palavras · ${total} casas preenchidas</p>
+    <button class="primary" id="advance">${next?'Jogar nível '+(next.level+1):'Ver todos os níveis'} ${icon('arrow')}</button>
+    <button id="replay">Jogar este nível de novo</button>`,'summary')
+  $('#advance').onclick = () => {
+    dialog.close()
+    if (next) load(next.level)
+    else $('#level').click()
+  }
+  $('#replay').onclick = () => { dialog.close(); load(board.level,true) }
+  if (motion) {
     const burst = document.createElement('div')
     burst.className = 'confetti'
     for (let i = 0; i < 18; i++) {
@@ -247,22 +280,20 @@ function result() {
     }
     $('#content').append(burst)
   }
-  wireAudio(entry)
-  $('#next').onclick = () => {
-    dialog.close()
-    round = start(progress)
-    render()
-  }
+}
+function finished(b) {
+  const s = progress.rounds[b.level]
+  return s && complete(b,s)
 }
 function notebook() {
-  const count = progress.words.length
+  const total = progress.words.length
   const days = streak(progress)
   sheet('Meu caderno', `<div class="stats"><div>${icon('fire')} ${days} ${days===1?'dia':'dias'} em sequência</div>
-    <div>${icon('book')} ${count}/${entries.size}</div></div>
-    <p>Complete uma rodada por dia para manter a sequência. Seu progresso fica neste navegador.</p>` +
-    (count ? [...progress.words].reverse().map(word =>
+    <div>${icon('book')} ${total} ${total===1?'palavra':'palavras'}</div></div>
+    <p>Complete uma palavra por dia para manter a sequência. Seu progresso fica neste navegador.</p>` +
+    (total ? [...progress.words].reverse().map(word =>
       `<button class="listWord" data-word="${word}">${word}<span lang="es">${entries.get(word).meaning}</span>${icon('arrow')}</button>`).join('')
-      : '<div class="empty">Suas palavras vão aparecer aqui depois da primeira rodada.</div>'))
+      : '<div class="empty">Suas palavras vão aparecer aqui depois da primeira palavra.</div>'))
   for (const btn of dialog.querySelectorAll('[data-word]')) btn.onclick = () => {
     const pos = dialog.scrollTop
     const entry = entries.get(btn.dataset.word)
@@ -272,5 +303,5 @@ function notebook() {
   }
 }
 $('#streak').onclick = $('#notebook').onclick = notebook
-render()
+load(progress.level)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => flash('Jogo offline indisponível neste navegador.'))
